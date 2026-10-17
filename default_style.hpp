@@ -52,6 +52,23 @@ input[type="url"] {
   font-size: 13px;
 }
 
+/* Text fields and selects draw with their CSS font. Like in a browser they
+   don't inherit the page's: the system UI font, regular, unless a rule or
+   inline style on the control sets one. */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="search"],
+input[type="tel"],
+input[type="url"],
+select,
+textarea {
+  font-family: system-ui;
+  font-weight: 400;
+  font-style: normal;
+}
+
 input[type="button"],
 input[type="submit"],
 input[type="reset"],

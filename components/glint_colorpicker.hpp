@@ -326,7 +326,7 @@ public:
 
     glint_element* HitTest(float x, float y) override
     {
-        return GetPaintRECT().Contains(x, y) ? this : nullptr;
+        return (computedStyle.pointerEvents != "none" && GetPaintRECT().Contains(x, y)) ? this : nullptr;
     }
 
     void OnMouseDown(float x, float y, const glint_mouse_mod&) override { pick(x, y); }
@@ -370,7 +370,7 @@ public:
 
     glint_element* HitTest(float x, float y) override
     {
-        return GetPaintRECT().Contains(x, y) ? this : nullptr;
+        return (computedStyle.pointerEvents != "none" && GetPaintRECT().Contains(x, y)) ? this : nullptr;
     }
 
     void OnMouseDown(float x, float y, const glint_mouse_mod&) override { pick(x); }
@@ -419,7 +419,7 @@ public:
 
     glint_element* HitTest(float x, float y) override
     {
-        return GetPaintRECT().Contains(x, y) ? this : nullptr;
+        return (computedStyle.pointerEvents != "none" && GetPaintRECT().Contains(x, y)) ? this : nullptr;
     }
 
     void OnMouseDown(float x, float y, const glint_mouse_mod&) override { pick(x); }
@@ -510,7 +510,7 @@ public:
 
     glint_element* HitTest(float x, float y) override
     {
-        return GetPaintRECT().Contains(x, y) ? this : nullptr;
+        return (computedStyle.pointerEvents != "none" && GetPaintRECT().Contains(x, y)) ? this : nullptr;
     }
 
     void drawContent(glint_canvas& g) override

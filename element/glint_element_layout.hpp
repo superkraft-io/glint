@@ -540,8 +540,16 @@
     if (!top && !(cs.height.raw.empty() || cs.height.raw == "auto")) return false;
     const glint_element* edge = _edgeInFlowChild(e, top);
     if (!edge) return false;
+    if (!e.mHtmlFlow || !edge->mHtmlFlow) return false;   // browser flow only (see mHtmlFlow)
     const auto& ed = edge->computedStyle.display;
     return ed.empty() || ed == "block" || ed == "flex" || ed == "table";   // block-level child
+  }
+
+  /** Sibling margins collapse between two browser-flow boxes (mHtmlFlow);
+   *  glint's own pages keep additive margins. */
+  static bool _siblingMarginsCollapse(const glint_element* prev, const glint_element& next)
+  {
+    return prev && prev->mHtmlFlow && next.mHtmlFlow;
   }
   static bool _topMarginCollapsesThrough(const glint_element& e)    { return _marginCollapsesThrough(e, true); }
   static bool _bottomMarginCollapsesThrough(const glint_element& e) { return _marginCollapsesThrough(e, false); }
@@ -695,6 +703,7 @@
     const bool absorbFirstTop   = collapse && _topMarginCollapsesThrough(c);
     const bool absorbLastBottom = collapse && _bottomMarginCollapsesThrough(c);
     float pendingMB = 0.f;
+    const glint_element* prevChild = nullptr;
     for (const auto& child : c.mChildren)
     {
       if (child->computedStyle.display  == "none")     continue;
@@ -720,10 +729,12 @@
         // Block flow: adjoining vertical margins collapse (same rule as layoutBlock).
         const float mT = _effectiveMarginTop(*child, refW);
         const float mB = _effectiveMarginBottom(*child, refW);
-        if (n == 0) result += absorbFirstTop ? 0.f : mT;
-        else        result += _collapseMargins(pendingMB, mT);
+        if (n == 0)                                         result += absorbFirstTop ? 0.f : mT;
+        else if (_siblingMarginsCollapse(prevChild, *child)) result += _collapseMargins(pendingMB, mT);
+        else                                                result += pendingMB + gap + mT;
         result += ch;
         pendingMB = mB;
+        prevChild = child.get();
       }
       else
       {
@@ -2250,9 +2261,11 @@
             lineW,
             fm.lineHeight,
             fm.textTopAbove,
-            // Fragments of one line share its baseline (centering each on
-            // its own ink lifts a lone "," to mid-height).
-            fm.textTopAbove,
+            // Browser flow: fragments of one line share its baseline
+            // (centering each on its own ink lifts a lone "," to mid-height).
+            // glint's own pages keep the ink-centered text they are drawn for.
+            child->mHtmlFlow ? fm.textTopAbove
+                             : centeredBaselineFromTop(fm.lineHeight, ink, fm.textTopAbove),
             fm.lineHeight,
             childSubpixel,
             child->computedStyle.verticalAlign,
@@ -2396,9 +2409,11 @@
           // items (CSS2.1 §10.8.1, inline non-replaced element rule).
           usedH           = fm.lineHeight;
           baselineFromTop = fm.textTopAbove;
-          // Runs of one line share its baseline (centering each run on its own
-          // ink lifts short runs: a lone "," drew as a middle dot).
-          drawBaselineFromTop = baselineFromTop;
+          // Browser flow: runs of one line share its baseline (centering each
+          // run on its own ink lifts short runs: a lone "," drew as a dot).
+          drawBaselineFromTop = child->mHtmlFlow
+            ? baselineFromTop
+            : centeredBaselineFromTop(fm.lineHeight, ink, fm.textTopAbove);
           itemInlinePadT  = padT + brdT;
           itemInlinePadB  = padB + brdB;
         }
@@ -2631,6 +2646,7 @@
     const bool absorbFirstTop = _topMarginCollapsesThrough(*this);
     bool  firstInFlow = true;
     float pendingMB   = 0.f;
+    const glint_element* prevInFlow = nullptr;
     for (auto& child : mChildren)
     {
       if (child->computedStyle.display == "none") continue;
@@ -2641,7 +2657,9 @@
       const float mL    = isAbs ? 0.f : child->computedStyle.marginLeft.resolve(rW);
       const float mT    = isAbs ? 0.f : _effectiveMarginTop(*child, rW);
       const float mB    = isAbs ? 0.f : _effectiveMarginBottom(*child, rW);
-      const float gapT  = firstInFlow ? (absorbFirstTop ? 0.f : mT) : _collapseMargins(pendingMB, mT);
+      const float gapT  = firstInFlow ? (absorbFirstTop ? 0.f : mT)
+                        : _siblingMarginsCollapse(prevInFlow, *child) ? _collapseMargins(pendingMB, mT)
+                        : pendingMB + mT;
 
       if (isAbs)
       {
@@ -2732,6 +2750,7 @@
         cursorY = (flowT - rect.T) + h;
         pendingMB = mB;
         firstInFlow = false;
+        prevInFlow = child.get();
       }
       _layoutChild(child.get(), g);
     }

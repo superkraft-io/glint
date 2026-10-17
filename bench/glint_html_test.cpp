@@ -392,6 +392,31 @@ void layoutChecks()
     check(got == "body<-div root body<-text-input root ", "keydown: unfocused to body, focused bubbles", "  " + got);
   }
 
+  // pointer-events (CSS): `none` takes an element out of hit-testing but not
+  // its subtree; it inherits, and a child with `auto` is clickable again.
+  {
+    Doc d;
+    d.doc.addStylesheetText(".off { pointer-events: none; }");
+    glint_html_set_inner_html(&d.doc.mCanvas,
+      "<div id=under style='position:absolute;left:0;top:0;width:300px;height:100px'></div>"
+      "<div id=overlay class=off style='position:absolute;left:0;top:0;width:300px;height:100px'>"
+      "<div id=plain style='width:100px;height:40px'></div>"
+      "<div id=live style='width:100px;height:40px;pointer-events:auto'></div></div>");
+    d.doc.updateStyleAndLayout();
+    auto id = [&](float x, float y) {
+      glint_element* h = d.doc.mCanvas.HitTest(x, y);
+      return h ? h->id : std::string("null");
+    };
+    const std::string onPlain = id(50, 20), onLive = id(50, 60), onOverlay = id(250, 50);
+    check(onLive == "live", "pointer-events: auto child of a none parent is hit", "  got " + onLive);
+    check(onPlain == "under", "pointer-events: none inherits (plain child passes through)", "  got " + onPlain);
+    check(onOverlay == "under", "pointer-events: none element passes through", "  got " + onOverlay);
+    d.doc.getElementByStringId("overlay")->classList.remove("off");
+    d.doc.updateStyleAndLayout();
+    const std::string after = id(50, 20);
+    check(after == "plain", "pointer-events: removing none at runtime reaches the children", "  got " + after);
+  }
+
   // Shrink-to-fit cell with one line of inline runs stays one line tall (its
   // intrinsic-width estimate is narrower than the line; Text demo page).
   {

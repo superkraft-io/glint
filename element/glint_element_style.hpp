@@ -639,6 +639,7 @@
       H.c(p.color); H.l(p.fontSize); H.f(p.lineHeight); H.f(p.lineHeightPx);
       H.of(p.fontWeight); H.s(p.fontFamily); H.s(p.fontStyle);
       H.i(static_cast<int>(p.textAlign.value)); H.s(p.whiteSpace); H.s(p.userSelect);
+      H.s(p.pointerEvents);
     }
     float rootFontPx = 0.f, viewportW = 0.f, viewportH = 0.f;
     _relativeUnitBases(rootFontPx, viewportW, viewportH);
@@ -878,6 +879,13 @@
       const bool hasCssUserSelect    = mHasCssStyle_ && (cssStyle_().userSelect != sD.userSelect);
       if (!hasInlineUserSelect && !hasCssUserSelect)
         r.userSelect = p.userSelect;
+
+      // pointer-events is inherited: under a `none` ancestor an element stays
+      // unclickable unless it sets `pointer-events: auto` itself.
+      const bool hasInlinePointerEvents = (style.pointerEvents != sD.pointerEvents);
+      const bool hasCssPointerEvents    = mHasCssStyle_ && (cssStyle_().pointerEvents != sD.pointerEvents);
+      if (!hasInlinePointerEvents && !hasCssPointerEvents)
+        r.pointerEvents = p.pointerEvents;
     }
     else
     {

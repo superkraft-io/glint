@@ -466,6 +466,13 @@ public:
   // when the user clicks a non-focusable area (matching browser focus behaviour).
   bool mAcceptsFocus = false;
 
+  // Laid out with browser flow rules: set by glint::html on the elements it
+  // creates (and on a document's <body>). Vertical margins between / through
+  // such elements collapse, and their inline text sits on the font baseline.
+  // glint's own pages keep glint's rules (additive margins, text centered on
+  // its ink), which they are laid out around.
+  bool mHtmlFlow = false;
+
   // When false, the component is excluded from Tab/Shift+Tab focus traversal even
   // though mAcceptsFocus is true.  Equivalent to HTML tabIndex="-1": the element
   // can still gain focus via mouse click (e.g. glint_element for text selection) but
@@ -1459,7 +1466,7 @@ public:
       const float drawLeadTop = std::max(0.f, lh - inkSpan) * 0.5f;
       // An inline run shares its line's baseline with the runs around it
       // (centering each run on its own ink lifts a lone "," to mid-height).
-      const float drawBaselineY = computedStyle.display == "inline"
+      const float drawBaselineY = (mHtmlFlow && computedStyle.display == "inline")
         ? baselineY
         : top + drawLeadTop + inkTopAboveBaseline;
       const float inkTop = drawBaselineY - inkTopAboveBaseline;
@@ -1710,7 +1717,10 @@ public:
     }
 
     if (computedStyle.display == "none") return nullptr;
-    if (computedStyle.pointerEvents == "none") return nullptr;
+    // pointer-events: none takes this element out of hit-testing, not its
+    // subtree: children are still tested (they inherit `none` unless they
+    // set `pointer-events: auto`), as in CSS.
+    glint_element* const self = (computedStyle.pointerEvents == "none") ? nullptr : this;
     if (!GetPaintRECT().Contains(lx, ly))
     {
       // When content can overflow (overflow: visible — the CSS default), children
@@ -1722,7 +1732,7 @@ public:
                               computedStyle.overflowY == "visible");
       if (!ovVisible) return nullptr;
       // Leaf: own text overflows past our layout rect.
-      if (!innerText.empty() && isPointOverText(lx, ly)) return this;
+      if (self && !innerText.empty() && isPointOverText(lx, ly)) return self;
       // Container: a descendant may own the overflow content.
       if (!_hasSpecialDirectChildPaintOrder(false))
       {
@@ -1749,7 +1759,7 @@ public:
 
       // Clip hit to the visible content area (excluding scrollbar strips).
       const glint_rect cc = _getContentClipRect();
-      if (!cc.Contains(lx, ly)) return this;
+      if (!cc.Contains(lx, ly)) return self;
 
       // Offset into content (scroll) space.
       const float hx = lx + mScrollLeft;
@@ -1765,13 +1775,13 @@ public:
           if (c == mScrollbarV || c == mScrollbarH || c == mScrollCorner) continue;
           if (auto* hit = c->HitTest(hx, hy)) return hit;
         }
-        return this;
+        return self;
       }
       std::vector<glint_element*> _hitOrder;
       _collectDirectChildHitOrder(_hitOrder);
       for (auto* c : _hitOrder)
         if (auto* hit = c->HitTest(hx, hy)) return hit;
-      return this;
+      return self;
     }
 
     // Standard hit test (no scroll) — highest z-index tested first.
@@ -1780,14 +1790,14 @@ public:
       {
         for (auto it = mChildren.rbegin(); it != mChildren.rend(); ++it)
           if (auto* hit = it->get()->HitTest(lx, ly)) return hit;
-        return this;
+        return self;
       }
       std::vector<glint_element*> _hitOrder;
       _collectDirectChildHitOrder(_hitOrder, false);
       for (auto* c : _hitOrder)
         if (auto* hit = c->HitTest(lx, ly)) return hit;
     }
-    return this;
+    return self;
   }
 
   // ── Tree finalization ─────────────────────────────────────────────────────

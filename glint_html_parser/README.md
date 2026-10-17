@@ -125,6 +125,8 @@ Layout is compared against Chrome element by element, using the boxes `getBoundi
 - shrink-to-fit tables
 - `font-family` lists and generic families (`monospace` maps to Consolas on Windows, Menlo on macOS)
 
+Margin collapsing and the shared text baseline apply only to elements the parser created, plus the load target that plays `<body>` (`glint_element::mHtmlFlow`). Pages built in C++ keep glint's own rules (margins add up, text is centered on its glyphs), which their layouts are built around. Set `mHtmlFlow` on C++-built elements to give them browser flow rules too.
+
 The demo's **HTML** page loads `glint_user_code/web/html/demo.html` and lays it out like a browser window. Open the same file in Chrome to compare side by side.
 
 ### Known differences

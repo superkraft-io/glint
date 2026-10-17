@@ -90,7 +90,7 @@ public:
     // or thumb — route to this element's mouse handlers rather than children.
     glint_element* HitTest(float x, float y) override
     {
-        return GetPaintRECT().Contains(x, y) ? this : nullptr;
+        return (computedStyle.pointerEvents != "none" && GetPaintRECT().Contains(x, y)) ? this : nullptr;
     }
 
     // -- Mouse events ----------------------------------------------------------

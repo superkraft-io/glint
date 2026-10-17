@@ -1541,6 +1541,9 @@ public:
   glint_element* HitTest(float x, float y) override
   {
     if (!GetPaintRECT().Contains(x, y)) return nullptr;
+    // pointer-events: none: not a target itself, and no fallback to a part
+    // (the parts inherit `none` unless they set `auto`).
+    if (computedStyle.pointerEvents == "none") return glint_element::HitTest(x, y);
     auto* hit = glint_element::HitTest(x, y);
     if (hit && hit != this) return hit;
     if (mButton)    return mButton;

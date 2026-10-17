@@ -308,6 +308,7 @@ struct Translator
   {
     auto* run = new glint_element();
     run->typeNameOverride = name;
+    run->mHtmlFlow = true;
     run->style.display = "inline";
     run->innerText = std::move(text);
     return run;
@@ -341,6 +342,7 @@ struct Translator
   {
     auto* m = new glint_element();
     m->typeNameOverride = "::marker";
+    m->mHtmlFlow = true;
     m->setAttribute("data-glint-html", "");
     const glint_color color = li->computedStyle.color.value;
     if (marker == "disc" || marker == "circle" || marker == "square")
@@ -632,6 +634,7 @@ struct Translator
     glint_element* node = createNode(tag);
     applyCommonAttributes(el, node, tag);
     node->setAttribute("data-glint-html", "");   // UA sheet scope
+    node->mHtmlFlow = true;                      // browser flow rules (margins, baselines)
     const bool ownsContent = setupComponent(el, tag, node);
 
     // Attach before translating children: each node then cascades once, with
@@ -781,6 +784,7 @@ glint_html_result glint_html_load_string(glint_document& doc, std::string_view h
       target->notifyStyleChanged();
     }
     target->setAttribute("data-glint-html-root", "");   // see parseFragmentInto
+    target->mHtmlFlow = true;                           // it plays <body>
     t.buildChildren(lxb_dom_interface_node(body), target, "body");
   }
 

@@ -106,7 +106,7 @@ inline bool glint_css_prop_is_paint_only(const std::string& prop)
  *  descendant components' Layout() through their merged style). */
 inline bool glint_css_prop_is_inherited_paint(const std::string& prop)
 {
-  return prop == "color";
+  return prop == "color" || prop == "pointer-events";
 }
 
 inline bool glint_css_prop_is_background(const std::string& prop)
