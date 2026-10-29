@@ -2769,7 +2769,7 @@ private:
                                     const std::map<std::string, std::string>& before,
                                     const std::map<std::string, std::string>& after)
   {
-    static const std::string kEmpty;
+    const std::string kEmpty;   // not static: see _emptyStr in glint_element_style.hpp
     const bool inlineBox = el.computedStyle.display.compare(0, 6, "inline") == 0;
     uint8_t flags = glint_restyle_none;
     auto classify = [&](const std::string& prop, const std::string& was, const std::string& now) {

@@ -691,7 +691,7 @@
       const float _dv = (float)sD.f; \
       if (_sr != _dr || _sv != _dv) { if (!_sr.empty()) r.f = _sr.c_str(); else r.f = _sv; } \
     } while(0)
-    static const std::string _emptyStr;
+    const std::string _emptyStr;   // not static: a static const string lands in read-only memory on x86_64 macOS and faults on first use
 
     // Colors & opacity
     _IW_C(color);  _IW_C(backgroundColor);  _IW_OF(opacity);
