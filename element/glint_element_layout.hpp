@@ -1877,13 +1877,6 @@
       return ink;
     };
 
-    auto centeredBaselineFromTop = [&](float boxH, const _InlineInkMetrics& ink, float fallbackBaselineFromTop) -> float {
-      if (!ink.hasBounds) return fallbackBaselineFromTop;
-      const float inkSpan = std::max(0.f, ink.topAboveBaseline + ink.bottomBelowBaseline);
-      const float topLead = std::max(0.f, boxH - inkSpan) * 0.5f;
-      return topLead + ink.topAboveBaseline;
-    };
-
     auto lower = [](std::string v) {
       std::transform(v.begin(), v.end(), v.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
       return v;
@@ -2386,8 +2379,8 @@
           //  the height used is their margin-box height").
           usedH           = std::max(usedH, padT + brdT + fm.lineHeight + padB + brdB);
           baselineFromTop = std::min(usedH, std::max(0.f, padT + brdT + fm.textTopAbove));
-          drawBaselineFromTop = std::min(usedH, std::max(0.f,
-            padT + brdT + centeredBaselineFromTop(fm.lineHeight, ink, fm.textTopAbove)));
+          // drawn on the font's baseline, as display:inline and block text (not centred on its own ink)
+          drawBaselineFromTop = baselineFromTop;
         }
         else
         {
