@@ -224,13 +224,18 @@ void layoutChecks()
     auto* div = d.doc.mCanvas.mChildren[0].get();
     auto* p1 = div->mChildren[0].get();
     auto* p2 = div->mChildren[1].get();
-    float lastLineBottom = 0.f;
+    float lastLineBottom = 0.f, lastLineTop = 0.f;
     for (auto& c : p1->mChildren)
-      for (const auto& ln : c->mInlineTextRenderLines) lastLineBottom = std::max(lastLineBottom, ln.lineBoxBottom);
+      for (const auto& ln : c->mInlineTextRenderLines)
+      {
+        lastLineBottom = std::max(lastLineBottom, ln.lineBoxBottom);
+        lastLineTop    = std::max(lastLineTop, ln.lineBoxTop);
+      }
     char buf[128];
     std::snprintf(buf, sizeof(buf), "  p1=%.1f..%.1f lastLine=%.1f p2.top=%.1f",
                   p1->mRect.T, p1->mRect.B, lastLineBottom, p2->mRect.T);
-    check(p1->mRect.H() > 30.f, "wrapped runs: paragraph spans several lines", buf);
+    check(lastLineTop > p1->mRect.T + 10.f && p1->mRect.H() > 1.9f * (lastLineBottom - lastLineTop),
+          "wrapped runs: paragraph spans several lines", buf);
     check(lastLineBottom <= p1->mRect.B + 0.5f, "wrapped runs: lines inside the paragraph", buf);
     check(p2->mRect.T >= p1->mRect.B, "wrapped runs: next block below", buf);
   }
