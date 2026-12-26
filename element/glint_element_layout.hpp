@@ -1968,6 +1968,15 @@
         if (!changed) break;
       }
 
+      // text-align: the whole line moves by its share of the space left over
+      if (computedStyle.textAlign != EAlign::Near)
+      {
+        float used = 0.f;
+        for (const auto& item : lineItems) used = std::max(used, item.x + item.w);
+        const float shift = std::max(0.f, rW - used) * (computedStyle.textAlign == EAlign::Center ? 0.5f : 1.f);
+        for (auto& item : lineItems) item.x += shift;
+      }
+
       const float lineTop      = cursorY;
       const float lineBaseline = lineTop + lineAbove;
       const float lineBottom   = lineBaseline + lineBelow;

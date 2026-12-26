@@ -415,6 +415,27 @@ void layoutChecks()
   }
 }
 
+void windowChecks()
+{
+  // text-align moves a line of text and inline elements together.
+  {
+    Doc d;
+    const std::string line = "12 <i style='display:inline-block;width:30px;height:10px'></i></div>";
+    glint_html_load_string(d.doc, "<style>div{width:200px}</style><div>" + line +
+                                  "<div style='text-align:center'>" + line + "<div style='text-align:right'>" + line);
+    d.doc.updateStyleAndLayout();
+    const auto right = [&](int i) {
+      const auto& div = *d.doc.mCanvas.mChildren.at(i);
+      return div.mChildren.back()->mRect.R - div.mRect.L;
+    };
+    const float used = right(0);
+    const std::string got = "  right edges: " + std::to_string(used) + " " + std::to_string(right(1)) + " " + std::to_string(right(2));
+    check(used > 30.f && used < 100.f, "text-align: a mixed line at the left stays", got);
+    check(std::abs(right(1) - (200.f + used) / 2) < 1.5f, "text-align: a mixed line is centred", got);
+    check(std::abs(right(2) - 200.f) < 1.5f, "text-align: a mixed line ends at the right", got);
+  }
+}
+
 } // namespace
 
 // --dump <url> <webroot> <viewportW>: lay out a page file the way a browser
@@ -466,6 +487,7 @@ int main(int argc, char** argv)
 
   treeChecks();
   layoutChecks();
+  windowChecks();
   std::printf("%d/%d checks passed\n", gChecks - gFailures, gChecks);
   return gFailures ? 1 : 0;
 }
