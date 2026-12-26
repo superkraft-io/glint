@@ -417,6 +417,35 @@ void layoutChecks()
 
 void windowChecks()
 {
+  // :focus-visible: after the keyboard, not after a click.
+  {
+    Doc d;
+    glint_html_load_string(d.doc, "<style>div{position:absolute;left:0;width:100px;height:20px}#b{top:0}#c{top:40px}"
+                                  ":focus-visible{opacity:0.5}</style><div id=b></div><div id=c></div>");
+    glint_element* b = d.doc.mCanvas.mChildren.at(0).get();
+    glint_element* c = d.doc.mCanvas.mChildren.at(1).get();
+    for (auto* e : { b, c }) { e->mAcceptsFocus = true; e->mTabStop = true; }
+    d.doc.updateStyleAndLayout();
+    const auto shown = [&](glint_element* e) {
+      d.doc.updateStyleAndLayout();
+      return static_cast<float>(e->computedStyle.opacity) < 0.9f;
+    };
+    const auto click = [&](float y) {
+      glint_mouse_mod mod{}; mod.L = true;
+      d.doc.OnMouseDown(50, y, mod);
+      d.doc.OnMouseUp(50, y, mod);
+    };
+    const auto key = [&](int vk) { glint_key_press k; k.vk = vk; d.doc.OnKeyDown(k); };
+    click(10);
+    check(d.doc.getFocusedNode() == b && !shown(b), "focus-visible: not after a click");
+    key(0x27);
+    check(shown(b), "focus-visible: an arrow key shows it");
+    click(10);
+    check(d.doc.getFocusedNode() == b && !shown(b), "focus-visible: a click on the same element hides it");
+    key(0x09);
+    check(shown(c) && !shown(b), "focus-visible: Tab shows it");
+  }
+
   // text-align moves a line of text and inline elements together.
   {
     Doc d;

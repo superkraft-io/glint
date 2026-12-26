@@ -107,6 +107,8 @@ struct GlintCssDomAdapter : GlintCssDomElement
     if (pseudo == "hover")        return el->mIsHovered;
     if (pseudo == "active")       return el->mIsActive;
     if (pseudo == "focus")        return el->mIsFocused;
+    // As browsers do: after the keyboard, or in a text field; not after a click
+    if (pseudo == "focus-visible") return el->mIsFocused && (el->_isFocusViaKeyboard() || el->consumesCtrlA());
     if (pseudo == "focus-within") return el->mIsFocusWithin;
     return false;
   }
