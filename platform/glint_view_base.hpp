@@ -140,6 +140,7 @@ protected:
     mDocument->mCanvas.mPaintRECT = bounds;
     mDocument->mCanvas.mParentW = static_cast<float>(mW);
     mDocument->mCanvas.mParentH = static_cast<float>(mH);
+    mDocument->mLayoutDirty = true;
   }
 
   glint_backend preferredBackend() const
