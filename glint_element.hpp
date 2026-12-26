@@ -466,11 +466,8 @@ public:
   // when the user clicks a non-focusable area (matching browser focus behaviour).
   bool mAcceptsFocus = false;
 
-  // Laid out with browser flow rules: set by glint::html on the elements it
-  // creates (and on a document's <body>). Vertical margins between / through
-  // such elements collapse, and their inline text sits on the font baseline.
-  // glint's own pages keep glint's rules (additive margins, text centered on
-  // its ink), which they are laid out around.
+  // HTML elements and the document body collapse vertical margins.
+  // Native pages keep additive margins. Both use the font baseline.
   bool mHtmlFlow = false;
 
   // When false, the component is excluded from Tab/Shift+Tab focus traversal even
@@ -1462,13 +1459,10 @@ public:
         }
       }
 
-      const float inkSpan = std::max(0.f, inkTopAboveBaseline + inkBottomBelowBaseline);
-      const float drawLeadTop = std::max(0.f, lh - inkSpan) * 0.5f;
-      // An inline run shares its line's baseline with the runs around it
-      // (centering each run on its own ink lifts a lone "," to mid-height).
-      const float drawBaselineY = (mHtmlFlow && computedStyle.display == "inline")
-        ? baselineY
-        : top + drawLeadTop + inkTopAboveBaseline;
+      // The baseline comes from the font's metrics and the line-height, as in a browser (CSS 2.1 10.8.1), never
+      // from the line's own glyphs: centring each line on its ink moved text by which letters it had ("y", "g",
+      // brackets lifted it a pixel or two), so labels side by side sat at different heights.
+      const float drawBaselineY = baselineY;
       const float inkTop = drawBaselineY - inkTopAboveBaseline;
       const float inkBottom = drawBaselineY + inkBottomBelowBaseline;
 

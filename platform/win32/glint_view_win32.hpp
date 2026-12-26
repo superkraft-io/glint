@@ -239,7 +239,13 @@ private:
     mRedrawRequested = true;
     if (telemetryEnabled())
       ++mRedrawRequestCount;
-    if (mHWND)
+    // A request made while painting (an animation asking for its next frame) is left to the animation timer.
+    // Invalidating here would post the next WM_PAINT at once: paints come before the host's own timers and
+    // redraws on this (the host's UI) thread, so an endless animation froze the whole DAW (Studio One).
+    // At most one paint per timer step (15 ms): mouse moves arrive up to 1000 times a second and each one used to
+    // paint at once, so moving the mouse over an expensive view (the certificate: blur, 3D tilt) kept the host's UI
+    // thread busy painting us. A request too soon after the last paint is left to the animation timer.
+    if (mHWND && !mInPaint && nowMicros() - mLastPaintMicros.load() >= kMinPaintIntervalMicros)
       glint_win32_host::invalidateWindow(mHWND);
   }
 
@@ -588,6 +594,13 @@ private:
 
   void paint()
   {
+    struct in_paint_guard
+    {
+      bool& flag;
+      explicit in_paint_guard(bool& f) : flag(f) { flag = true; }
+      ~in_paint_guard() { flag = false; }
+    } inPaint(mInPaint);
+    mLastPaintMicros = nowMicros();
     if (!mRenderer || !mDocument || !mHWND || mWpx <= 0 || mHpx <= 0)
     {
       acknowledgePendingPaint();
@@ -704,7 +717,9 @@ private:
       case WM_CREATE:
         self->initDocument();
         self->initializeRenderer();
-        ::SetTimer(hwnd, kAnimTimer, 16, nullptr);
+        // 10 ms (USER_TIMER_MINIMUM): every system tick, 64 Hz at the default 15.6 ms resolution. 16 ms rounded up to
+        // two ticks (31 ms): animations ran at 32 fps.
+        ::SetTimer(hwnd, kAnimTimer, USER_TIMER_MINIMUM, nullptr);
         return 0;
 
       case WM_SIZE:
@@ -818,7 +833,7 @@ private:
         // which would otherwise cancel the press before this mouseup is seen.
         glint_win32_host::routeLeftButtonUp(self->mDocument.get(), wp, lp, self->mDpr);
         ::ReleaseCapture();
-        glint_win32_host::invalidateWindow(hwnd);
+        self->requestRedrawInternal();  // capped
         return 0;
       }
 
@@ -837,7 +852,7 @@ private:
       case WM_MOUSEMOVE:
       {
         glint_win32_host::routeMouseMove(hwnd, self->mDocument.get(), self->mPrevX, self->mPrevY, wp, lp, self->mDpr);
-        glint_win32_host::invalidateWindow(hwnd);
+        self->requestRedrawInternal();  // capped: see requestRedrawInternal
         return 0;
       }
 
@@ -849,25 +864,25 @@ private:
 
       case WM_CAPTURECHANGED:
         glint_win32_host::routeCaptureChanged(hwnd, self->mDocument.get(), lp);
-        glint_win32_host::invalidateWindow(hwnd);
+        self->requestRedrawInternal();  // capped
         return 0;
 
       case WM_MOUSELEAVE:
         glint_win32_host::routeMouseLeave(self->mDocument.get());
-        glint_win32_host::invalidateWindow(hwnd);
+        self->requestRedrawInternal();  // capped
         return 0;
 
       case WM_MOUSEWHEEL:
       {
         glint_win32_host::routeMouseWheel(hwnd, self->mDocument.get(), wp, lp, self->mDpr);
-        glint_win32_host::invalidateWindow(hwnd);
+        self->requestRedrawInternal();  // capped
         return 0;
       }
 
       case WM_MOUSEHWHEEL:
       {
         glint_win32_host::routeMouseWheelH(hwnd, self->mDocument.get(), wp, lp, self->mDpr);
-        glint_win32_host::invalidateWindow(hwnd);
+        self->requestRedrawInternal();  // capped
         return 0;
       }
 
@@ -884,7 +899,7 @@ private:
           const glint_key_press keyPress = glint_win32_host::virtualKeyPress(wp);
           self->mDocument->OnKeyDown(keyPress);
         }
-        glint_win32_host::invalidateWindow(hwnd);
+        self->requestRedrawInternal();  // capped
         return 0;
       }
 
@@ -906,6 +921,9 @@ private:
 
           if (!glint_win32_host::shouldScheduleTimerRedraw(self->mDocument.get(), self->mRedrawRequested))
             return 0;
+          // a paint just happened (a capped request that went straight through): this step's waits for the next
+          if (nowMicros() - self->mLastPaintMicros.load() < 10000)
+            return 0;
 
           if (telemetryEnabled())
             ++self->mTimerWakeCount;
@@ -924,6 +942,13 @@ private:
   HWND  mHWND = nullptr;
   // Set from other threads (requestRedraw, popup task wake-ups).
   std::atomic<bool> mRedrawRequested{ false };
+  bool mInPaint = false;  // the window's thread is inside paint()
+  std::atomic<long long> mLastPaintMicros{ 0 };
+  static constexpr long long kMinPaintIntervalMicros = 15000;
+  static long long nowMicros()
+  {
+    return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+  }
   uint64_t mPaintCount = 0;
   uint64_t mRedrawRequestCount = 0;
   uint64_t mTimerWakeCount = 0;

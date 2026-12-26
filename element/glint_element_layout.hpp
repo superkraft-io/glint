@@ -1888,13 +1888,6 @@
       return ink;
     };
 
-    auto centeredBaselineFromTop = [&](float boxH, const _InlineInkMetrics& ink, float fallbackBaselineFromTop) -> float {
-      if (!ink.hasBounds) return fallbackBaselineFromTop;
-      const float inkSpan = std::max(0.f, ink.topAboveBaseline + ink.bottomBelowBaseline);
-      const float topLead = std::max(0.f, boxH - inkSpan) * 0.5f;
-      return topLead + ink.topAboveBaseline;
-    };
-
     auto lower = [](std::string v) {
       std::transform(v.begin(), v.end(), v.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
       return v;
@@ -2261,11 +2254,9 @@
             lineW,
             fm.lineHeight,
             fm.textTopAbove,
-            // Browser flow: fragments of one line share its baseline
-            // (centering each on its own ink lifts a lone "," to mid-height).
-            // glint's own pages keep the ink-centered text they are drawn for.
-            child->mHtmlFlow ? fm.textTopAbove
-                             : centeredBaselineFromTop(fm.lineHeight, ink, fm.textTopAbove),
+            // Fragments of one line share its baseline (centering each on
+            // its own ink lifts a lone "," to mid-height).
+            fm.textTopAbove,
             fm.lineHeight,
             childSubpixel,
             child->computedStyle.verticalAlign,
@@ -2399,8 +2390,8 @@
           //  the height used is their margin-box height").
           usedH           = std::max(usedH, padT + brdT + fm.lineHeight + padB + brdB);
           baselineFromTop = std::min(usedH, std::max(0.f, padT + brdT + fm.textTopAbove));
-          drawBaselineFromTop = std::min(usedH, std::max(0.f,
-            padT + brdT + centeredBaselineFromTop(fm.lineHeight, ink, fm.textTopAbove)));
+          // drawn on the font's baseline, as display:inline and block text (not centred on its own ink)
+          drawBaselineFromTop = baselineFromTop;
         }
         else
         {
@@ -2409,11 +2400,9 @@
           // items (CSS2.1 §10.8.1, inline non-replaced element rule).
           usedH           = fm.lineHeight;
           baselineFromTop = fm.textTopAbove;
-          // Browser flow: runs of one line share its baseline (centering each
-          // run on its own ink lifts short runs: a lone "," drew as a dot).
-          drawBaselineFromTop = child->mHtmlFlow
-            ? baselineFromTop
-            : centeredBaselineFromTop(fm.lineHeight, ink, fm.textTopAbove);
+          // Runs of one line share its baseline (centering each run on its own
+          // ink lifts short runs: a lone "," drew as a middle dot).
+          drawBaselineFromTop = baselineFromTop;
           itemInlinePadT  = padT + brdT;
           itemInlinePadB  = padB + brdB;
         }
