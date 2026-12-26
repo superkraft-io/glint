@@ -1156,6 +1156,9 @@ public:
       _focusTraversal(key.shift);
       return true;
     }
+    // Page Up to the arrows: they work what has the focus, so it shows. Other
+    // keys may be the page's shortcuts and leave a clicked control as it is.
+    if (key.vk >= 0x21 && key.vk <= 0x28) _setFocusViaKeyboard(true);
     // Nothing focused: like Chrome, the key goes to the body (the document's
     // root when there is none) and bubbles from there.
     glint_keyboard_event e;
@@ -1963,7 +1966,7 @@ public:
     // Focus management: clicking a focusable node gives it focus;
     // clicking anything else (including nothing) blurs the current focused node.
     // Mouse clicks suppress the focus ring (:focus-visible semantics — ring only shows for keyboard focus).
-    mFocusViaKeyboard = false;
+    _setFocusViaKeyboard(false);
     if (hit && hit->mAcceptsFocus)
       SetFocus(hit);
     else if (mFocusedNode)
@@ -4099,7 +4102,7 @@ private:
     return mBodyNode ? mBodyNode : &mCanvas;
   }
   glint_element* mActiveGestureNode = nullptr;
-  bool             mFocusViaKeyboard = false;  // true only for Tab/Shift+Tab focus (:focus-visible)
+  bool             mFocusViaKeyboard = false;  // the keyboard moved the focus, or works what has it (:focus-visible)
   bool             mPointerInWindow = false;
   float            mPointerX = 0.f;
   float            mPointerY = 0.f;
@@ -4204,10 +4207,22 @@ private:
       _collectFocusable(*child, out);
   }
 
+  /** Whether what has the focus shows it (:focus-visible); restyles it when that changes. */
+  void _setFocusViaKeyboard(bool on)
+  {
+    if (mFocusViaKeyboard == on) return;
+    mFocusViaKeyboard = on;
+    if (!mFocusedNode) return;
+    _applyCssToElement(mFocusedNode);
+    _restyleDependents(mFocusedNode, _pseudoDeps("focus-visible"));
+    _hasStateChanged(mFocusedNode, "focus-visible");
+    setDirty(false);
+  }
+
   /** Move keyboard focus to the next (or previous) focusable node in DFS order. */
   void _focusTraversal(bool reverse)
   {
-    mFocusViaKeyboard = true;   // Tab/Shift+Tab — show the focus ring (:focus-visible)
+    _setFocusViaKeyboard(true);   // Tab/Shift+Tab — show the focus ring (:focus-visible)
     std::vector<glint_element*> focusable;
     _collectFocusable(mCanvas, focusable);
     if (focusable.empty()) return;

@@ -224,13 +224,18 @@ void layoutChecks()
     auto* div = d.doc.mCanvas.mChildren[0].get();
     auto* p1 = div->mChildren[0].get();
     auto* p2 = div->mChildren[1].get();
-    float lastLineBottom = 0.f;
+    float lastLineBottom = 0.f, lastLineTop = 0.f;
     for (auto& c : p1->mChildren)
-      for (const auto& ln : c->mInlineTextRenderLines) lastLineBottom = std::max(lastLineBottom, ln.lineBoxBottom);
+      for (const auto& ln : c->mInlineTextRenderLines)
+      {
+        lastLineBottom = std::max(lastLineBottom, ln.lineBoxBottom);
+        lastLineTop    = std::max(lastLineTop, ln.lineBoxTop);
+      }
     char buf[128];
     std::snprintf(buf, sizeof(buf), "  p1=%.1f..%.1f lastLine=%.1f p2.top=%.1f",
                   p1->mRect.T, p1->mRect.B, lastLineBottom, p2->mRect.T);
-    check(p1->mRect.H() > 30.f, "wrapped runs: paragraph spans several lines", buf);
+    check(lastLineTop > p1->mRect.T + 10.f && p1->mRect.H() > 1.9f * (lastLineBottom - lastLineTop),
+          "wrapped runs: paragraph spans several lines", buf);
     check(lastLineBottom <= p1->mRect.B + 0.5f, "wrapped runs: lines inside the paragraph", buf);
     check(p2->mRect.T >= p1->mRect.B, "wrapped runs: next block below", buf);
   }
@@ -410,6 +415,56 @@ void layoutChecks()
   }
 }
 
+void windowChecks()
+{
+  // :focus-visible: after the keyboard, not after a click.
+  {
+    Doc d;
+    glint_html_load_string(d.doc, "<style>div{position:absolute;left:0;width:100px;height:20px}#b{top:0}#c{top:40px}"
+                                  ":focus-visible{opacity:0.5}</style><div id=b></div><div id=c></div>");
+    glint_element* b = d.doc.mCanvas.mChildren.at(0).get();
+    glint_element* c = d.doc.mCanvas.mChildren.at(1).get();
+    for (auto* e : { b, c }) { e->mAcceptsFocus = true; e->mTabStop = true; }
+    d.doc.updateStyleAndLayout();
+    const auto shown = [&](glint_element* e) {
+      d.doc.updateStyleAndLayout();
+      return static_cast<float>(e->computedStyle.opacity) < 0.9f;
+    };
+    const auto click = [&](float y) {
+      glint_mouse_mod mod{}; mod.L = true;
+      d.doc.OnMouseDown(50, y, mod);
+      d.doc.OnMouseUp(50, y, mod);
+    };
+    const auto key = [&](int vk) { glint_key_press k; k.vk = vk; d.doc.OnKeyDown(k); };
+    click(10);
+    check(d.doc.getFocusedNode() == b && !shown(b), "focus-visible: not after a click");
+    key(0x27);
+    check(shown(b), "focus-visible: an arrow key shows it");
+    click(10);
+    check(d.doc.getFocusedNode() == b && !shown(b), "focus-visible: a click on the same element hides it");
+    key(0x09);
+    check(shown(c) && !shown(b), "focus-visible: Tab shows it");
+  }
+
+  // text-align moves a line of text and inline elements together.
+  {
+    Doc d;
+    const std::string line = "12 <i style='display:inline-block;width:30px;height:10px'></i></div>";
+    glint_html_load_string(d.doc, "<style>div{width:200px}</style><div>" + line +
+                                  "<div style='text-align:center'>" + line + "<div style='text-align:right'>" + line);
+    d.doc.updateStyleAndLayout();
+    const auto right = [&](int i) {
+      const auto& div = *d.doc.mCanvas.mChildren.at(i);
+      return div.mChildren.back()->mRect.R - div.mRect.L;
+    };
+    const float used = right(0);
+    const std::string got = "  right edges: " + std::to_string(used) + " " + std::to_string(right(1)) + " " + std::to_string(right(2));
+    check(used > 30.f && used < 100.f, "text-align: a mixed line at the left stays", got);
+    check(std::abs(right(1) - (200.f + used) / 2) < 1.5f, "text-align: a mixed line is centred", got);
+    check(std::abs(right(2) - 200.f) < 1.5f, "text-align: a mixed line ends at the right", got);
+  }
+}
+
 } // namespace
 
 // --dump <url> <webroot> <viewportW>: lay out a page file the way a browser
@@ -461,6 +516,7 @@ int main(int argc, char** argv)
 
   treeChecks();
   layoutChecks();
+  windowChecks();
   std::printf("%d/%d checks passed\n", gChecks - gFailures, gChecks);
   return gFailures ? 1 : 0;
 }
