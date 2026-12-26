@@ -5450,7 +5450,7 @@ void glint_view_ios::_handleTwoFingerPan(float x, float y, glint_input_phase pha
   if (!mDocument)
     return;
 
-  mDocument->OnMouseWheel(x, y, dx, -dy, {}, true, phase, glint_input_phase::none);
+  mDocument->OnMouseWheel(x, y, -dx, -dy, {}, true, phase, glint_input_phase::none);
   requestRedraw();
 }
 

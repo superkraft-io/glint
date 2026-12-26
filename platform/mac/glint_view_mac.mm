@@ -847,9 +847,9 @@ void glint_view_mac::_handleScrollWheel(float x, float y, float dx, float dy,
                                         glint_input_phase momentumPhase)
 {
   if (!mDocument) return;
-  // macOS scrollingDeltaY is positive-up (opposite of DOM deltaY convention).
-  // Negate so positive deltaY == scroll down, matching Chrome/DOM behaviour.
-  mDocument->OnMouseWheel(x, y, dx, -dy, mod, hasPreciseDeltas, phase, momentumPhase);
+  // macOS deltas move the content (positive: down and right), DOM ones the view.
+  // Negate both, so positive scrolls down and right as in Chrome.
+  mDocument->OnMouseWheel(x, y, -dx, -dy, mod, hasPreciseDeltas, phase, momentumPhase);
   requestRedraw();
 }
 
